@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Amigurumi pattern reader</title>
+<meta name="description" content="Write an amigurumi crochet pattern one round per line, see its 3D shape, and watch one strand of yarn thread itself through every stitch.">
+<meta name="viewport" content="width=device-width">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;700&display=swap">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<style>
+:root{--now:transparent;color-scheme:light dark;--bg:light-dark(#fff,#21141b);--ink:light-dark(#3a1626,#fbe9ee);--soft:light-dark(#7a5264,#cfa9b8);--line:light-dark(#ecd5dc,#4a2f3c);
+--field:light-dark(#f4a6b4,#4b2032);--sc:light-dark(#fff6ee,#f3d9d3);--inc:light-dark(#ffd92e,#ffd644);--dec:light-dark(#2a55c9,#86a9ff);--ch:light-dark(#2f8a55,#6fd49a);--sl:light-dark(#7d6a70,#b9a5ac);--hdc:light-dark(#ee7f2d,#ff9d52);--dc:light-dark(#b3204a,#ff6f91);--tr:light-dark(#7a3fa0,#c79bea);--thread:light-dark(#c65f76,#8d4a63);--mark:light-dark(#3a1626,#fff);--bad:light-dark(#b3122f,#ff9aa8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Fredoka,"Nunito Sans",system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:34px}h2{font-size:20px;margin:28px 0 8px}
+main{display:grid;grid-template:auto 1fr/minmax(0,5fr) minmax(0,6fr);min-height:100vh}
+#work,#list{padding:28px clamp(16px,3vw,40px) 0}#mine h2{margin-top:20px}#list{padding-block:0 40px}
+#map{grid-area:1/2/3/3;background:var(--field);padding:16px}
+#stick{position:sticky;top:16px}
+canvas{display:block;width:100%;aspect-ratio:1;max-height:calc(100vh - 190px)}#stick:has(#player:not([hidden])) canvas{max-height:max(280px,calc(100vh - 345px))}#chart{touch-action:pan-y}#solid{cursor:grab}#solid:active{cursor:grabbing}[hidden]{display:none!important}
+#bar{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between;min-height:44px}
+#views{display:flex;gap:8px}#views button{border:2px solid transparent;border-radius:22px;padding:0 16px;font-weight:700}#views [aria-pressed=true]{border-color:var(--mark)}
+input[type=range]{width:120px;height:44px;accent-color:var(--mark)}
+#key{display:flex;align-items:center;flex-wrap:wrap;gap:6px 20px;justify-content:center;font-weight:700}
+#key span::before{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:7px;vertical-align:-1px;background:var(--c);border:1.5px solid var(--mark)}
+#info{min-height:48px;text-align:center;margin:6px auto 0;max-width:52ch}
+label{display:block;margin:10px 0 8px;color:var(--soft)}
+textarea{width:100%;font:16px/1.7 ui-monospace,Menlo,Consolas,monospace;color:inherit;background:transparent;border:2px solid var(--line);border-radius:14px;padding:12px 14px;resize:vertical;white-space:pre;overflow-x:auto;line-height:27px;background:linear-gradient(var(--now),var(--now)) 0 calc(12px + var(--line-at,0)*27px)/100% 27px no-repeat local}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}
+#examples{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}#examples span{color:var(--soft)}
+#examples button{border:2px solid var(--line);border-radius:22px;padding:0 16px;font-weight:700}
+#examples button:hover{border-color:var(--soft)}
+:focus-visible{outline:3px solid var(--dec);outline-offset:2px}
+#problems{margin:14px 0 0;padding:0;list-style:none}
+#problems button{display:block;width:100%;text-align:left;padding:8px 0;border-bottom:1px solid var(--line)}
+#problems b{color:var(--bad)}
+#yarns{display:flex;flex-wrap:wrap;gap:4px;margin:14px 0 0;padding:0;border:0}#yarns legend{color:var(--soft);padding:0 0 4px}
+#yarns button{width:36px;height:44px;min-height:44px;padding:4px 2px}#yarns i,td i{display:block;border-radius:50%;background:var(--c);border:1.5px solid var(--line)}#yarns i{height:32px}
+#yarns button:hover i{border-color:var(--ink)}td i{display:inline-block;width:14px;height:14px;margin-left:8px;vertical-align:-1px}
+#player div{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin-top:8px}#player button{border:2px solid var(--mark);border-radius:22px;padding:0 14px;font-weight:700}#player .icon{width:44px;height:44px;padding:0;display:grid;place-items:center}#play.on .go,#play:not(.on) .halt{display:none}#player #next-round{background:var(--ink);border-color:var(--ink);color:var(--bg)}#player button:disabled{opacity:.4;cursor:default}
+#player #progress{display:block;width:100%}#player label{display:flex;align-items:center;gap:8px;margin:0 0 0 6px;color:inherit;font-weight:700}#all{width:20px;height:20px;accent-color:var(--mark)}
+select{font:inherit;color:inherit;background:var(--field);border:2px solid var(--mark);border-radius:14px;min-height:44px;padding:0 8px}
+#types{display:flex;gap:8px;align-items:center;margin:0;color:inherit;font-weight:700;min-height:44px}#types input{width:20px;height:20px;accent-color:var(--mark)}
+#save{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}#save input{flex:1 1 180px;font:inherit;color:inherit;background:transparent;border:2px solid var(--line);border-radius:22px;padding:0 16px;min-height:44px}
+#save button{border-radius:22px;padding:0 20px;font-weight:700;background:var(--ink);color:var(--bg)}#save button:disabled{opacity:.45;cursor:default}#save #new{background:none;color:inherit;border:2px solid var(--line)}#save #new:hover{border-color:var(--soft)}#note:empty{display:none}
+#saved{list-style:none;margin:8px 0 0;padding:0}#saved li{display:flex;gap:12px;border-bottom:1px solid var(--line)}#saved .open{flex:1;text-align:left;font-weight:700;overflow-wrap:anywhere}#saved .del{color:var(--soft)}
+details{margin-top:4px}#stitch-help{margin-top:12px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;gap:8px}summary::before{content:"";border:5px solid transparent;border-left:7px solid;margin-right:-3px}[open]>summary::before{transform:rotate(90deg) translateX(2px)}summary::-webkit-details-marker{display:none}
+dl{margin:0 0 8px}dt{font:15px/1.6 ui-monospace,Menlo,Consolas,monospace;margin-top:8px}dd{margin:0;color:var(--soft)}
+#note{margin:8px 0 0;color:var(--soft)}
+#total{margin:14px 0 0;font-weight:700}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{text-align:left;font-weight:400;color:var(--soft)}
+th,td{padding:0 8px 0 0;border-bottom:1px solid var(--line);height:44px}
+td button{width:100%;text-align:left;font-weight:700;padding:0}
+th.piece{font-family:Fredoka,"Nunito Sans",system-ui,sans-serif;font-weight:600;font-size:17px;color:inherit;vertical-align:bottom;padding-top:14px}
+tr.on{background:color-mix(in srgb,var(--field) 45%,transparent)}
+td.error,td.warning{color:var(--bad);font-weight:700}
+@media(max-width:640px){main{display:block}#work{padding-bottom:24px}#stick{position:static}canvas{max-height:none}h1{font-size:32px}}
+</style></head><body>
+<main>
+<section id="work">
+<h1>Amigurumi pattern reader</h1>
+<div id="examples" role="group" aria-label="Demo patterns"><span>Demos</span><button id="ex-ball" type="button">Ball</button><button id="ex-bear" type="button">Bear</button><button id="ex-legs" type="button">Joined legs</button><button id="ex-oval" type="button">Oval shoe</button></div>
+<label for="pattern">One round per line, using SC, HDC, DC, TR, inc, dec, ch and sl st. The stitch count in brackets is optional. To make several pieces, put each one's name on its own line.</label>
+<textarea id="pattern" rows="16" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+<form id="save"><input id="name" type="text" maxlength="80" placeholder="Name this pattern" aria-label="Pattern name" autocomplete="off"><button id="save-button" disabled>Save</button><button id="new" type="button">New pattern</button></form>
+<p id="note" role="status"></p>
+<div id="mine" hidden><h2>Your patterns</h2><ul id="saved"></ul></div>
+<details id="stitch-help"><summary>How to write stitches</summary>
+<dl><dt>SC, HDC, DC, TR</dt><dd>From shortest to tallest, in US terms. A pattern that uses dc without SC is read in UK terms. Put “US terms” or “UK terms” on a line of its own to choose.</dd>
+<dt>inc, HDC inc, 3SC in next st</dt><dd>Two or more stitches worked into one.</dd>
+<dt>dec, HDC2tog, SC3tog</dt><dd>Two or more stitches worked together.</dd>
+<dt>Ch 7</dt><dd>As the first line of a piece, a chain to work round, for an oval. The first round goes along one side from the 2nd chain, then back along the other, such as 5SC, 3SC in last ch, 4SC, inc.</dd>
+<dt>ch 3, skip 3</dt><dd>Inside a round, a chain across a gap. The next round works into the chains one by one.</dd>
+<dt>sl st 6</dt><dd>Six slip stitches, which are very short.</dd>
+<dt>BLO: 24SC</dt><dd>A whole round in the back loops only. FLO is the front loops. For a few stitches, write 6SC in BLO.</dd></dl></details>
+<details id="help"><summary>How to join pieces</summary>
+<dl><dt>Arm, make 2</dt><dd>Starts a new piece, and makes it twice. They become Arm 1 and Arm 2.</dd>
+<dt>Sew Head to Body</dt><dd>Sews the open end of the head to the open end of the body.</dd>
+<dt>Sew Arms to Body at R9, left and right</dt><dd>Sews the arms on at round 9. You can use left, right, front, back, top and bottom, as you face it.</dd>
+<dt>Join Leg 1 and Leg 2</dt><dd>Goes under a new piece's name, before its rounds. Its first round is then crocheted into the last round of each leg.</dd>
+<dt>Join Leg 1 and Leg 2 with ch 3</dt><dd>The same, with three chains between them. The first round goes round Leg 1, along the chain, round Leg 2, and back along the chain, such as 12SC, 3SC, 12SC, 3SC.</dd>
+<dt>skip 2</dt><dd>Leaves two stitches unworked, inside a round.</dd></dl></details>
+<fieldset id="yarns"><legend>Change yarn colour, from the line your cursor is on</legend></fieldset>
+<p id="total" role="status"></p>
+<ul id="problems"></ul>
+</section>
+<section id="map" aria-label="Shape and stitch map"><div id="stick">
+<div id="bar"><div id="views"><button id="view-solid" type="button" aria-pressed="true">3D shape</button><button id="view-yarn" type="button" aria-pressed="false">Yarn</button><button id="view-flat" type="button" aria-pressed="false">Flat map</button></div></div>
+<canvas id="solid" role="img" aria-label="3D shape of the piece. Drag to turn it."></canvas>
+<canvas id="chart" hidden role="img" aria-label="Spiral map of the stitches, starting from the magic ring in the middle"></canvas>
+<div id="player" hidden><input id="progress" type="range" min="0" max="1000" value="0" aria-label="How much is threaded">
+<div><button id="back-round" type="button">Previous round</button><button id="play" class="icon" type="button" aria-label="Pause" title="Pause"><svg class="go" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg><svg class="halt" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="5.5" y="4" width="4.5" height="16" rx="1.5" fill="currentColor"/><rect x="14" y="4" width="4.5" height="16" rx="1.5" fill="currentColor"/></svg></button><button id="next-round" type="button">Next round</button></div>
+<div><button id="back-stitch" type="button">Previous stitch</button><button id="next-stitch" type="button">Next stitch</button><button id="over" class="icon" type="button" aria-label="Reset to the start" title="Reset to the start"><svg class="" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M4 4.5v5h5M4.6 9.5a8 8 0 1 1-.4 4.5"/></svg></button><label for="speed">Speed <select id="speed"><option value="0.03">Super slow</option><option value="0.4">Slow</option><option value="1" selected>Normal</option><option value="3">Fast</option></select></label><label><input id="all" type="checkbox"> Don't stop between rounds</label></div></div>
+<div id="key"><label id="types"><input id="by-type" type="checkbox"> Colour by stitch</label><span data-k="sc" style="--c:var(--sc)">SC</span><span data-k="inc" style="--c:var(--inc)">inc</span><span data-k="dec" style="--c:var(--dec)">dec</span><span data-k="hdc" style="--c:var(--hdc)">HDC</span><span data-k="dc" style="--c:var(--dc)">DC</span><span data-k="tr" style="--c:var(--tr)">TR</span><span data-k="ch" style="--c:var(--ch)">chain</span><span data-k="sl" style="--c:var(--sl)">sl st</span></div>
+<p id="info"></p>
+</div></section>
+<section id="list">
+<h2>Rounds</h2>
+<table><thead><tr><th>Round</th><th>Works into</th><th>Makes</th><th>Check</th></tr></thead><tbody id="rounds"></tbody></table>
+</section>
+</main>
+<script type="module">
+import { readPattern, fabricsOf, cutOut, COLOURS } from './pattern.js';
+import { createShape } from './shape.js';
+import { createView } from './view.js';
+const MAX_YARN = 800, MAX_ALL = 2400; // stitches in one piece, and in all; more than this takes too long to thread
+const $ = (id) => document.getElementById(id);
+const BASE = 'R1: MR 6SC (6)\nR2: 6inc (12)\nR3: [1SC, 1inc]x6 (18)\nR4: [2SC, 1inc]x6 (24)\n';
+const EXAMPLES = {
+  ball: BASE + 'R5-9: 24SC (24)\nR10: [2SC, 1dec]x6 (18)\nR11: [1SC, 1dec]x6 (12)\nR12: 6dec (6)',
+  bear: `Head
+Colour: brown
+${BASE}R5-9: 24SC (24)
+R10: [2SC, 1dec]x6 (18)
+R11: [1SC, 1dec]x6 (12)
+
+Body
+Colour: brown
+${BASE}R5-8: 24SC (24)
+R9: [2SC, 1dec]x6 (18)
+R10: 18SC (18)
+R11: [1SC, 1dec]x6 (12)
+
+Ear, make 2
+Colour: beige
+R1: MR 6SC (6)
+R2: 6inc (12)
+R3-4: 12SC (12)
+
+Arm, make 2
+Colour: brown
+R1: MR 8SC (8)
+R2-6: 8SC (8)
+
+Leg, make 2
+Colour: brown
+R1: MR 6SC (6)
+R2: [1SC, 1inc]x3 (9)
+R3-6: 9SC (9)
+
+Sew Head to Body
+Sew Ears to Head at R4, left and right
+Sew Arms to Body at R9, left and right
+Sew Legs to Body at R4, front left and front right`,
+  legs: `Leg, make 2
+Colour: blue
+R1: MR 6SC (6)
+R2: 6inc (12)
+R3-6: 12SC (12)
+
+Body
+Join Leg 1 and Leg 2
+Colour: red
+R7-11: 24SC (24)
+R12: [2SC, 1dec]x6 (18)
+R13: [1SC, 1dec]x6 (12)
+R14: 6dec (6)`,
+  oval: `Shoe
+Colour: teal
+Ch 9
+R1: 7SC, 3SC in last ch, 6SC, inc (18)
+R2: inc, 6SC, 3inc, 6SC, 2inc (24)
+R3: [1SC, 1inc], 6SC, [1SC, 1inc]x3, 6SC, [1SC, 1inc]x2 (30)
+Colour: mint
+R4: BLO: 30SC (30)
+R5: 30SC (30)
+R6: 7SC, 6dec, 11SC (24)
+R7: 6SC, 4dec, 10SC (20)
+R8: 20 sl st (20)`,
+};
+const HINT = 'Point at a stitch, or tap it, to see what it is worked into.', TURN = 'Drag to turn it, scroll or pinch to zoom. ';
+const KIND = { sc: 'SC', hdc: 'HDC', dc: 'DC', tr: 'TR', ch: 'chain', sl: 'slip stitch' };
+// An inc or dec is coloured as one, however tall it is.
+const typeOf = (s) => (s.kind === 'sc' ? s.st : s.kind);
+const nameOf = (s) => (s.kind === 'inc' || s.kind === 'dec' ? (s.st === 'sc' ? '' : `${KIND[s.st]} `) + s.kind : KIND[s.st]) + (s.loop ? ` in the ${s.loop} loop` : '');
+const KEY = 'crochet-pattern';
+const box = $('pattern'), canvas = $('chart'), ctx = canvas.getContext('2d');
+let view = null, mode = 'solid', flat = false, result, places = [], children = [], hot = null, round = null, size = 0;
+
+let yarnNote = '', timer = 0;
+let ready = false, seen = false, playing = false, tip = 0, clock = 0, made = '';
+let order = [], finals = []; // the rounds in the order they're worked, then the seams, and the last stitch of each
+let cur = 0, until = 'round'; // the place in that order being threaded, and where the tip stops: 'round', or a stitch's id
+const probe = document.body.appendChild(document.createElement('i'));
+probe.hidden = true;
+const colour = (name) => { probe.style.color = `var(--${name})`; return getComputedStyle(probe).color; };
+
+// Stitch types show until the pattern names a yarn colour, unless the box is used.
+let byType = null;
+const typed = () => byType ?? !result.rounds.some((r) => r.colour);
+const yarnOf = (r) => r.colour ?? COLOURS.cream;
+const palette = () => {
+  const c = Object.fromEntries(['sc', 'inc', 'dec', 'hdc', 'dc', 'tr', 'ch', 'sl', 'thread', 'mark'].map((k) => [k, colour(k)])), plain = !typed();
+  return { ...c, plain, stuffing: '#efe6da', of: (s) => (plain ? yarnOf(result.rounds[s.round]) : c[typeOf(s)]) };
+};
+
+function read() {
+  result = readPattern(box.value);
+  hot = round = null;
+  children = result.stitches.map(() => []);
+  for (const s of result.stitches) for (const p of s.into) children[p].push(s.id);
+  const { rounds, stitches, problems } = result;
+  showKey();
+  const broken = rounds.some((r) => !r.mapped);
+  const real = rounds.filter((r) => !r.chain).length;
+  $('total').textContent = !rounds.length ? 'Type a round to begin, such as 6SC.'
+    : !real ? 'That chain is the start. Now write round 1, going along one side of it and back along the other.'
+    : broken ? (result.parts.length > 1 ? `The map has ${stitches.length} stitches. A piece stops where its rounds first break.` : `The map stops after ${stitches.length} stitches, where the pattern first breaks.`)
+    : `${stitches.length} stitches in ${real} round${real === 1 ? '' : 's'}${result.parts.length > 1 ? `, across ${result.parts.length} pieces` : ''}${problems.length ? '.' : ', and every round adds up.'}`;
+  $('problems').replaceChildren(...problems.map((p) => {
+    const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b');
+    b.type = 'button'; n.textContent = `Line ${p.line + 1}: `;
+    b.append(n, p.message);
+    b.addEventListener('click', () => select(p));
+    li.append(b); return li;
+  }));
+  // The rounds in the order they're worked, and then the sewing.
+  const lastOf = new Map(stitches.map((s) => [s.round, s.id]));
+  order = [...lastOf.keys(), ...result.sews.map((_, k) => rounds.length + k)];
+  finals = [...lastOf.values(), ...result.sews.map((_, k) => stitches.length + k)];
+  const row = (cells, steps, pick) => {
+    const tr = document.createElement('tr'), b = document.createElement('button');
+    b.type = 'button'; b.append(...[cells[0]].flat());
+    b.addEventListener('click', () => { if (mode === 'yarn') { const at = order.indexOf(steps[0]); if (ready && at >= 0) playRound(at); return; } round = round === steps ? null : steps; hot = null; show(); });
+    tr.steps = steps;
+    [b, ...cells.slice(1)].forEach((c) => { const td = document.createElement('td'); td.append(c); tr.append(td); });
+    if (pick) tr.lastChild.className = pick; else tr.firstChild.colSpan = 4;
+    return tr;
+  };
+  const headed = (text) => { const tr = document.createElement('tr'), th = document.createElement('th'); th.colSpan = 4; th.scope = 'rowgroup'; th.className = 'piece'; th.textContent = text; tr.append(th); return tr; };
+  $('rounds').replaceChildren(...result.sections.flatMap((sec) => {
+    const rows = sec.rounds.map((i, k) => {
+      const r = rounds[i], isFirst = r.uses === 0, dot = document.createElement('i');
+      dot.style.setProperty('--c', r.colour);
+      return row([r.colour ? [roundName(r), dot] : roundName(r), r.chain ? '' : isFirst ? 'ring' : r.uses ?? '?', r.makes ?? '?', { ok: r.mapped ? 'OK' : 'Not mapped', warning: 'Count is off', error: "Doesn't work" }[r.status]],
+        Array.from({ length: sec.copies }, (_, c) => i + c * sec.rounds.length), r.status);
+    });
+    return sec.name && rows.length ? [headed(sec.copies > 1 ? `${sec.name}, make ${sec.copies}` : sec.name), ...rows] : rows;
+  }), ...(result.sews.length ? [headed('Sewing up'), ...result.sews.map((s, k) => row([seamName(s)], [rounds.length + k]))] : []));
+  // A change of colour alone leaves the shape and the yarn as they are.
+  const now = JSON.stringify([result.stitches.map((s) => [s.kind, s.st, s.loop, s.into]), result.parts.map((p) => [p.first, p.onto, p.chain]), result.sews.map(({ line, ...s }) => s)]);
+  if (now === made) view?.swap(result);
+  else { made = now; if (mode !== 'yarn') seen = false; view?.set(result, createShape); thread(); }
+  show();
+}
+
+const roundName = (r) => (r.chain ? 'Chain' : String(r.number)), roundText = (r) => (r.chain ? 'Starting chain' : `Round ${r.number}`);
+const seamName = (s) => `${result.parts[s.part].name || 'First piece'} to ${result.parts[s.to].name || 'first piece'}`;
+
+function showKey() {
+  $('by-type').checked = typed();
+  for (const e of document.querySelectorAll('#key span')) e.hidden = !typed() || !(result.stitches.some((s) => typeOf(s) === e.dataset.k) || (!result.stitches.length && /^(sc|inc|dec)$/.test(e.dataset.k)));
+}
+
+function select({ line, start, end }) {
+  const before = box.value.split('\n').slice(0, line).reduce((n, l) => n + l.length + 1, 0);
+  box.focus(); box.setSelectionRange(before + start, before + end);
+}
+
+// The stitches of a piece lie on one spiral, a turn per round, as they do in
+// the work. Each piece has a map of its own, and copies share one.
+let maps = [];
+function layout() {
+  const { rounds, stitches, parts } = result, shown = parts.filter((p) => !p.copy && p.last >= p.first), cols = Math.ceil(Math.sqrt(shown.length)) || 1;
+  const cell = size / cols, top = (size - cell * Math.ceil(shown.length / cols)) / 2, titled = shown.length > 1 ? Math.min(20, cell * 0.12) : 0;
+  places = []; maps = [];
+  shown.forEach((p, k) => {
+    const x = (k % cols + 0.5) * cell, y = top + (Math.floor(k / cols) + 0.5) * cell + titled / 2, room = cell - titled - (cols > 1 ? 10 : 0);
+    const turns = Math.max(4, p.rounds.length + (p.chain ? 1 : 0)), gap = room / 2 / (turns + 1.9), name = sectionName(p);
+    maps.push({ x, y, name, top: y - room / 2 - titled * 0.35, text: titled * 0.8, ring: !p.onto.length && !p.chain, dot: Math.max(3, room / 90) });
+    for (let i = p.first; i <= p.last; i++) {
+      const s = stitches[i];
+      if (i < p.first + p.chain) { // a starting chain is a short line in the middle
+        const long = Math.min(gap * 2.6, p.chain * gap * 0.7), step = long / p.chain;
+        const d = (i - p.first + 0.5) * step - long / 2, up = !p.onto.length; // an oval starts at the top, over the chain's end
+        places[i] = { x: up ? x : x + d, y: up ? y - d : y, a: up ? 0 : -Math.PI / 2, w: step * 0.42, h: gap * 0.3, centre: maps.at(-1) };
+        continue;
+      }
+      const n = rounds[s.round].makes, t = s.index / n, a = -t * 2 * Math.PI - Math.PI / 2, r = gap * (s.round - p.rounds[0] + (p.chain ? 2.1 : 1.1) + t);
+      places[i] = { x: x + r * Math.cos(a), y: y + r * Math.sin(a), a, w: Math.min(gap * 0.42, (Math.PI * r) / n * 0.86), h: gap * 0.36, centre: maps.at(-1) };
+    }
+  });
+}
+const sectionName = (p) => (p.copies > 1 ? `${result.sections[p.section].name} ×${p.copies}` : p.name);
+
+function litTest() {
+  const near = hot === null ? null : new Set([hot, ...result.stitches[hot].into, ...children[hot]]);
+  return (s) => (near ? near.has(s.id) : round === null || round.includes(s.round));
+}
+
+function draw() {
+  if (!flat) return;
+  const dpr = devicePixelRatio || 1;
+  canvas.width = canvas.clientWidth * dpr; canvas.height = canvas.clientHeight * dpr;
+  size = Math.min(canvas.clientWidth, canvas.clientHeight);
+  layout();
+  const c = palette();
+  ctx.setTransform(dpr, 0, 0, dpr, ((canvas.clientWidth - size) / 2) * dpr, ((canvas.clientHeight - size) / 2) * dpr);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  const stitches = result.stitches.filter((s) => places[s.id]);
+  const lit = litTest();
+  const line = (a, b) => { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); };
+  // Lines stay inside a piece's own map.
+  const joins = (s) => (s.into.length ? s.into.map((p) => places[p]).filter((p) => p?.centre === places[s.id].centre) : s.kind === 'ch' || !places[s.id].centre.ring ? [] : [places[s.id].centre]);
+  ctx.lineWidth = 1.5; ctx.strokeStyle = c.thread;
+  for (const s of stitches) for (const p of joins(s)) line(places[s.id], p);
+  ctx.fillStyle = c.mark; ctx.textAlign = 'center';
+  for (const m of maps) {
+    if (m.ring) { ctx.beginPath(); ctx.arc(m.x, m.y, m.dot, 0, 7); ctx.fill(); }
+    if (maps.length > 1 && m.name) { ctx.font = `600 ${m.text}px Fredoka, "Nunito Sans", sans-serif`; ctx.fillText(m.name, m.x, m.top); }
+  }
+  if (places[hot]) {
+    ctx.lineWidth = 4; ctx.strokeStyle = c.mark;
+    for (const p of joins(result.stitches[hot])) line(places[hot], p);
+    for (const k of children[hot]) if (places[k]?.centre === places[hot].centre) line(places[hot], places[k]);
+  }
+  for (const s of stitches) {
+    const p = places[s.id];
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a + Math.PI / 2);
+    ctx.globalAlpha = lit(s) ? 1 : 0.28;
+    // The usual chart signs for a chain and a slip stitch, and a V for the rest.
+    const v = () => { ctx.beginPath(); if (s.kind === 'ch') { ctx.ellipse(0, 0, p.w * 0.75, p.h * 0.45, 0, 0, 7); ctx.stroke(); return; } if (s.kind === 'sl') { ctx.arc(0, 0, Math.min(p.w, p.h) * 0.2, 0, 7); ctx.stroke(); return; } ctx.moveTo(-p.w * 0.72, -p.h * 0.6); ctx.lineTo(0, p.h * 0.6); ctx.lineTo(p.w * 0.72, -p.h * 0.6); ctx.stroke(); };
+    const w = Math.max(1.5, Math.min(p.w, p.h) * (s.kind === 'ch' ? 0.3 : 0.62));
+    ctx.lineWidth = w + (s.id === hot ? 6 : 2.5); ctx.strokeStyle = c.mark; v();
+    ctx.lineWidth = w; ctx.strokeStyle = c.of(s); v();
+    ctx.restore();
+  }
+}
+
+const partName = (s) => (result.parts.length > 1 && result.parts[s.part].name ? `${result.parts[s.part].name}: ` : '');
+
+function show(quick) {
+  [...$('rounds').rows].forEach((tr) => tr.classList.toggle('on', hot === null ? !!round && tr.steps === round : !!tr.steps?.includes(result.stitches[hot].round)));
+  if (hot === null) $('info').textContent = yarnNote && mode === 'yarn' ? yarnNote : result.stitches.length ? (flat ? '' : TURN) + HINT : '';
+  else {
+    const s = result.stitches[hot], of = result.rounds[s.round], prev = s.into.map((p) => result.stitches[p].index + 1);
+    const first = result.stitches[s.into[0]], other = first && first.part !== s.part ? result.parts[first.part].name : null, base = first && result.rounds[first.round].chain;
+    const where = !prev.length ? 'the magic ring' : `${base ? 'chain' : 'stitch'}${prev.length > 1 ? (base ? 's' : 'es') : ''} ${prev.join(prev.length > 2 ? ', ' : ' and ')} of ${base ? 'the starting chain' : other ? `the last round of ${other}` : 'the round before'}`;
+    $('info').textContent = `${partName(s)}${roundText(of)}, stitch ${s.index + 1} of ${of.makes}: ${nameOf(s)}${s.kind === 'ch' ? '' : `, worked into ${where}`}.`;
+  }
+  if (mode === 'yarn') player();
+  mark();
+  if (quick) return;
+  view?.light(hot, litTest());
+  draw();
+}
+
+function point(e) {
+  const b = canvas.getBoundingClientRect(), x = e.clientX - b.left - (b.width - size) / 2, y = e.clientY - b.top - (b.height - size) / 2;
+  let best = null, d = Math.max(14, size / 24) ** 2;
+  places.forEach((p, i) => { const q = (p.x - x) ** 2 + (p.y - y) ** 2; if (q < d) { d = q; best = i; } });
+  if (best !== hot) { hot = best; show(); }
+}
+canvas.addEventListener('pointermove', point);
+canvas.addEventListener('pointerdown', point);
+for (const c of [canvas, $('solid')]) c.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && hot !== null) { hot = null; show(); } });
+
+box.addEventListener('input', () => { try { localStorage.setItem(KEY, box.value); } catch {} read(); });
+for (const k of Object.keys(EXAMPLES)) $('ex-' + k).addEventListener('click', () => {
+  load(EXAMPLES[k], '');
+});
+// insertText keeps the browser's own undo working.
+function replace(from, to, text) {
+  box.focus(); box.setSelectionRange(from, to);
+  if (!document.execCommand('insertText', false, text)) { box.setRangeText(text, from, to, 'end'); box.dispatchEvent(new Event('input')); }
+}
+let caret = 0;
+for (const e of ['keyup', 'pointerup', 'input', 'blur', 'select']) box.addEventListener(e, () => { caret = box.selectionStart; });
+$('yarns').append(...Object.entries(COLOURS).map(([name, code]) => {
+  const b = document.createElement('button'), i = document.createElement('i');
+  b.type = 'button'; b.title = b.ariaLabel = name; i.style.setProperty('--c', code); b.append(i);
+  b.addEventListener('click', () => {
+    // A colour line sits above the cursor's line, and replaces one already there.
+    const lines = box.value.split('\n'), on = box.value.slice(0, caret).split('\n').length - 1, here = on + (result.sections.some((q) => q.name && q.line === on) ? 1 : 0), is = (l) => /^\s*colou?r\b/i.test(l ?? '');
+    const at = is(lines[here]) ? here : is(lines[here - 1]) ? here - 1 : null, start = lines.slice(0, at ?? here).reduce((n, l) => n + l.length + 1, 0);
+    byType = null;
+    if (here === lines.length) { replace(box.value.length, box.value.length, `\nColour: ${name}`); caret = box.value.length; return; }
+    if (at === null) replace(start, start, `Colour: ${name}\n`); else { replace(start, start + lines[at].length, `Colour: ${name}`); }
+    // Leave the cursor on the round, so another colour can be tried straight away.
+    const round = start + `Colour: ${name}\n`.length;
+    box.setSelectionRange(round, round); caret = Math.min(round, box.value.length);
+  });
+  return b;
+}));
+$('by-type').addEventListener('change', (e) => { byType = e.target.checked; showKey(); view?.paint(); draw(); });
+// Threading takes a while, so it runs in workers, and starts as soon as the
+// pattern is left alone, so that the yarn is often ready before anyone asks for
+// it. Each piece's yarn is kept, so only pieces that change are threaded again.
+const kept = new Map(), working = new Map(), POOL = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
+let placing = null, wanted = [];
+function hire(job, done, progress) {
+  const w = new Worker('./yarn-worker.js', { type: 'module' });
+  w.onmessage = ({ data }) => { if (data.done < 1) progress?.(data.done); else { w.terminate(); done(data.result); } };
+  w.onerror = (e) => { console.warn(e.message); fire(); yarnNote = "The yarn couldn't be threaded in this browser."; show(); };
+  w.postMessage(job);
+  return w;
+}
+function fire() { for (const { worker } of working.values()) worker.terminate(); working.clear(); placing?.terminate(); placing = null; wanted = []; }
+function thread() {
+  clearTimeout(timer); placing?.terminate(); placing = null; wanted = []; yarnNote = '';
+  ready = false;
+  view?.setYarn(null);
+  const count = result.stitches.length, groups = fabricsOf(result);
+  if (!view || !count) return fire();
+  const size = (ids) => ids.reduce((t, id) => t + result.parts[id].last - result.parts[id].first + 1, 0), big = Math.max(...groups.map(size));
+  if (big > MAX_YARN || count > MAX_ALL) {
+    fire();
+    yarnNote = big > MAX_YARN ? `Yarn works for pieces of up to ${MAX_YARN} stitches so far, and this has ${big}. Showing the 3D shape instead.` : `Yarn works for up to ${MAX_ALL} stitches in all so far, and this has ${count}. Showing the 3D shape instead.`;
+    return show();
+  }
+  yarnNote = 'Working out where the yarn goes…';
+  timer = setTimeout(() => {
+    const jobs = groups.map((ids) => { const fabric = cutOut(result, ids); return { ids, fabric, key: JSON.stringify([fabric.stitches.map((s) => [s.part, s.kind, s.st, s.loop, s.way, ...s.into]), fabric.parts]) }; });
+    wanted = jobs;
+    for (const [key, { worker }] of working) if (!jobs.some((q) => q.key === key)) { worker.terminate(); working.delete(key); }
+    work(jobs);
+  }, 700);
+  show();
+}
+function work(jobs) {
+  if (jobs !== wanted) return;
+  const todo = [...new Map(jobs.filter((q) => !kept.has(q.key)).map((q) => [q.key, q])).values()];
+  if (!todo.length) return put(jobs);
+  for (const { key, fabric } of todo) {
+    if (working.size >= POOL) break;
+    if (working.has(key)) continue;
+    const at = { done: 0, worker: null };
+    working.set(key, at);
+    at.worker = hire({ kind: 'thread', fabric }, (yarn) => {
+      working.delete(key); kept.set(key, yarn);
+      if (kept.size > 40) kept.delete(kept.keys().next().value);
+      work(wanted);
+    }, (d) => { at.done = d; tell(); });
+  }
+  function tell() {
+    const all = [...new Map(wanted.map((q) => [q.key, q])).values()], total = all.reduce((t, q) => t + q.fabric.stitches.length, 0);
+    const done = all.reduce((t, q) => t + q.fabric.stitches.length * (kept.has(q.key) ? 1 : working.get(q.key)?.done ?? 0), 0);
+    if (ready || !total) return;
+    yarnNote = `Working out where the yarn goes, ${Math.min(99, Math.round((done / total) * 100))}%`; if (mode === 'yarn') show(true);
+  }
+}
+function put(jobs) {
+  const yarns = jobs.map((q) => { const y = kept.get(q.key); kept.delete(q.key); kept.set(q.key, y); return y; });
+  if (jobs.length > 1) { yarnNote = 'Putting the pieces together…'; if (mode === 'yarn') show(true); }
+  const { parts, rounds, stitches, sews } = result;
+  placing?.terminate();
+  placing = hire({ kind: 'assemble', model: { parts, rounds, stitches, sews }, yarns }, (data) => {
+    placing = null; ready = true; clock = 0;
+    view.setYarn(data); settle();
+    const missed = yarns.reduce((t, y) => t + y.missed, 0), tight = jobs.filter((_, i) => yarns[i].missed).map((q) => result.parts[q.ids.at(-1)].name).filter(Boolean);
+    yarnNote = missed ? `This shape is too tight or crumpled to thread cleanly${tight.length ? ` (${tight.join(', ')})` : ''}: ${missed} of its stitches may not be looped in properly.` : '';
+    show();
+  });
+}
+function choose(next) {
+  mode = next; flat = mode === 'flat';
+  for (const k of ['solid', 'yarn', 'flat']) $('view-' + k).setAttribute('aria-pressed', k === mode);
+  canvas.hidden = !flat; $('solid').hidden = flat;
+  view?.show(!flat); view?.yarn(mode === 'yarn');
+  if (!flat) view?.resize();
+  $('player').hidden = mode !== 'yarn';
+  if (mode === 'yarn' && !seen) { seen = true; restart(); }
+  clock = 0; run();
+  show();
+}
+
+// The player: moves the tip of the strand along, one round at a time.
+const lastRound = () => Math.max(0, order.length - 1);
+const ends = (r) => finals[r] ?? -1;
+// Which round, or seam, a stitch belongs to.
+const placeOf = (id) => Math.max(0, finals.findIndex((f) => f >= id));
+const begins = (r) => (r > 0 ? ends(r - 1) : -1);
+const stop = () => ($('all').checked && until === 'round' ? 1 : view.after(until === 'round' ? ends(cur) : until));
+// The last stitch finished so far, or -1 before the first.
+function done() {
+  let lo = -1, hi = (finals.at(-1) ?? 0);
+  while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (view.after(mid) <= tip + 1e-9) lo = mid; else hi = mid - 1; }
+  return lo;
+}
+function go(to, play, how = 'round') {
+  tip = to; playing = play; until = how; clock = 0;
+  view.thread(tip); show(); run();
+}
+function playRound(r) {
+  cur = Math.max(0, Math.min(lastRound(), r));
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  go(view.after(still ? ends(cur) : begins(cur)), !still || !ready);
+}
+function restart() { if (view) playRound(0); }
+// New yarn for a changed pattern: stay on the same round.
+function settle() {
+  cur = Math.min(cur, lastRound());
+  tip = view.after(playing ? begins(cur) : ends(cur)); until = 'round'; clock = 0;
+  view.thread(tip);
+}
+function player() {
+  if (!view) return;
+  const at = ready && tip >= stop() - 1e-9, d = ready ? done() : -1;
+  const does = playing ? 'Pause' : ready && tip >= view.after(ends(cur)) - 1e-9 ? 'Replay round' : 'Play';
+  if ($('play').title !== does) { $('play').title = does; $('play').setAttribute('aria-label', does); }
+  $('play').classList.toggle('on', playing);
+  $('progress').value = Math.round(tip * 1000);
+  $('progress').setAttribute('aria-valuetext', seam(cur) ? `Sewing ${seamName(seam(cur))}` : result.rounds[order[cur]] ? roundText(result.rounds[order[cur]]) : 'Round 1');
+  $('next-round').disabled = !ready || cur >= lastRound(); $('back-round').disabled = !ready || cur === 0;
+  $('next-stitch').disabled = !ready || tip >= 1; $('back-stitch').disabled = !ready || tip <= 0;
+  $('over').disabled = !ready;
+  if (yarnNote || hot !== null || !order.length) return;
+  if (seam(cur)) { $('info').textContent = !playing && at && tip >= 1 ? 'All done. Drag to turn it, scroll or pinch to zoom.' : !playing && at ? `${seamName(seam(cur)).replace(' to ', ' is sewn to ')}.` : `Sewing ${seamName(seam(cur))}`; return; }
+  const { makes } = result.rounds[order[cur]], said = roundText(result.rounds[order[cur]]), s = result.stitches[Math.max(0, playing ? view.tipStitch ?? 0 : d)], who = partName(result.stitches[ends(cur)]);
+  $('info').textContent = !playing && at && tip >= 1 ? 'All done. Drag to turn it, scroll or pinch to zoom.'
+    : !playing && until === 'round' && at ? `${who}${said} done: ${makes} stitches.`
+    : s && s.round === order[cur] && (playing || d >= 0) ? `${who}${said}, stitch ${s.index + 1} of ${makes}: ${nameOf(s)}` : `${who}${said}`;
+}
+const seam = (c) => result.sews[order[c] - result.rounds.length];
+let shownAt = null;
+// Marks the round in the list, and its line in the pattern.
+function mark() {
+  const on = mode === 'yarn' && result.stitches.length ? cur : null;
+  if (hot === null) [...$('rounds').rows].forEach((tr) => { const is = on === null ? !!round && tr.steps === round : !!tr.steps?.includes(order[on]); if (tr.classList.contains('on') !== is) tr.classList.toggle('on', is); });
+  // Keep the round in view, unless someone is typing.
+  if (on !== shownAt) {
+    shownAt = on;
+    if (on !== null && document.activeElement !== box) { const y = 12 + (seam(on) ?? result.rounds[order[on]]).line * 27; if (y < box.scrollTop + 27 || y > box.scrollTop + box.clientHeight - 54) box.scrollTop = y - box.clientHeight / 3; }
+  }
+  box.style.setProperty('--now', on === null ? 'transparent' : 'color-mix(in srgb,var(--field) 50%,transparent)');
+  if (on !== null) box.style.setProperty('--line-at', (seam(on) ?? result.rounds[order[on]]).line);
+}
+let ticking = false;
+function run() {
+  if (ticking || !playing || mode !== 'yarn') return;
+  ticking = true;
+  requestAnimationFrame((t) => {
+    ticking = false;
+    if (!playing || mode !== 'yarn') return;
+    if (ready) {
+      const speed = Number($('speed').value), end = stop();
+      // Super slow takes about 5 seconds a stitch, however small the piece.
+      const seconds = Math.max(speed < 0.1 ? 0 : 15, result.stitches.length * 0.15);
+      if (clock) tip = Math.min(end, tip + (Math.min(100, t - clock) / 1000 / seconds) * speed);
+      clock = t; view.thread(tip);
+      const r = placeOf(view.tipStitch ?? 0);
+      if (r > cur) cur = r;
+      if (tip >= end) { playing = false; show(); }
+    }
+    player(); mark(); run();
+  });
+}
+$('play').addEventListener('click', () => {
+  if (playing) { playing = false; show(true); } else if (ready && tip >= view.after(ends(cur)) - 1e-9) playRound(cur); else go(tip, true);
+});
+$('over').addEventListener('click', () => playRound(0));
+$('back-round').addEventListener('click', () => playRound(cur - 1));
+$('next-round').addEventListener('click', () => playRound(cur + 1));
+$('next-stitch').addEventListener('click', () => { const id = Math.min(finals.at(-1), done() + 1); cur = placeOf(id); go(tip, true, id); });
+$('back-stitch').addEventListener('click', () => {
+  // Part-way through a stitch, this goes back to its start.
+  const d = done(), id = tip > view.after(d) + 1e-9 ? d : d - 1;
+  cur = placeOf(Math.max(0, id)); go(view.after(id), false, Math.max(0, id));
+});
+$('all').addEventListener('change', () => { until = 'round'; if (playing) run(); player(); });
+$('progress').addEventListener('input', (e) => {
+  tip = Number(e.target.value) / 1000; view.thread(tip);
+  cur = placeOf(view.tipStitch ?? 0);
+  go(tip, false);
+});
+for (const k of ['solid', 'yarn', 'flat']) $('view-' + k).addEventListener('click', () => choose(k));
+
+try {
+  view = createView($('solid'), { colours: palette, onHover(id) { if (id !== hot) { hot = id; show(); } } });
+} catch (e) {
+  console.warn(e);
+  $('view-solid').disabled = true; $('view-yarn').hidden = true; $('view-solid').textContent = 'No 3D in this browser';
+}
+let saved = null;
+try { saved = localStorage.getItem(KEY); } catch {}
+box.value = saved ?? EXAMPLES.ball;
+read();
+choose(view ? 'solid' : 'flat');
+// Saved patterns stay in this browser. They're read again before every change,
+// so that two open tabs don't undo each other's saves.
+const SHELF = 'crochet-saved', NAME = 'crochet-name', NO_ROOM = "That didn't save, because this browser is blocking storage or is out of room.";
+const note = (t) => { $('note').textContent = t; };
+const named = (docs, name) => docs.find((d) => d.name.toLowerCase() === name.trim().toLowerCase());
+function shelf() {
+  try {
+    const docs = JSON.parse(localStorage.getItem(SHELF) ?? '[]');
+    return Array.isArray(docs) ? docs.filter((d) => typeof d?.name === 'string' && typeof d.text === 'string') : [];
+  } catch { return []; }
+}
+function store(docs) {
+  try { localStorage.setItem(SHELF, JSON.stringify(docs)); return true; } catch { return false; }
+}
+function can() {
+  $('save-button').disabled = !$('name').value.trim() || !box.value.trim();
+  $('save-button').textContent = named(shelf(), $('name').value) ? 'Update' : 'Save';
+}
+function setName(name) {
+  $('name').value = name;
+  try { localStorage.setItem(NAME, name); } catch {}
+  can();
+}
+// Puts a whole pattern in the box, and starts its yarn over.
+function load(text, name) {
+  replace(0, box.value.length, text);
+  byType = null; read(); setName(name); note('');
+  if (mode === 'yarn') { restart(); run(); }
+}
+function list() {
+  const docs = shelf().sort((a, b) => a.name.localeCompare(b.name));
+  $('mine').hidden = !docs.length;
+  $('saved').replaceChildren(...docs.map(({ name, text }) => {
+    const li = document.createElement('li'), open = document.createElement('button'), del = document.createElement('button');
+    open.type = del.type = 'button'; open.className = 'open'; del.className = 'del'; open.textContent = name; del.textContent = 'Delete'; del.ariaLabel = `Delete ${name}`;
+    open.addEventListener('click', () => { load(text, name); note(`Opened ${name}.`); });
+    del.addEventListener('click', () => {
+      if (del.textContent === 'Delete') {
+        del.textContent = 'Really delete?'; del.ariaLabel = `Really delete ${name}?`;
+        setTimeout(() => { del.textContent = 'Delete'; del.ariaLabel = `Delete ${name}`; }, 4000);
+        return;
+      }
+      const gone = store(shelf().filter((d) => d.name !== name));
+      list(); can(); note(gone ? `Deleted ${name}.` : "That didn't delete. Try again.");
+    });
+    li.append(open, del); return li;
+  }));
+}
+$('name').addEventListener('input', () => setName($('name').value));
+box.addEventListener('input', can);
+$('new').addEventListener('click', () => { load('', ''); note('Write your rounds, then name the pattern and save it.'); });
+$('save').addEventListener('submit', (e) => {
+  e.preventDefault(); can();
+  if ($('save-button').disabled) return;
+  const docs = shelf(), name = $('name').value.trim(), same = named(docs, name), doc = { name, text: box.value, saved: Date.now() };
+  if (!store([...docs.filter((d) => d !== same), doc])) return note(NO_ROOM);
+  list(); setName(name); note(same ? `Updated ${name}.` : `Saved ${name} in this browser.`);
+});
+window.addEventListener('storage', (e) => { if (e.key === SHELF || e.key === null) { list(); can(); } });
+try { $('name').value = localStorage.getItem(NAME) ?? ''; } catch {}
+list(); can();
+const recolour = () => { view?.paint(); draw(); };
+new ResizeObserver(draw).observe(canvas);
+new ResizeObserver(() => view?.resize()).observe($('solid'));
+new MutationObserver(recolour).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', recolour);
+</script>
+</body></html>
